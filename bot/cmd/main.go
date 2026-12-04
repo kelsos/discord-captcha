@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -51,8 +52,8 @@ func main() {
 
 	var inviteStore store.InviteStore
 	if cfg.UseRedis() {
-		slog.Info("using Redis store", "host", cfg.RedisHost)
-		inviteStore = store.NewRedisStore(cfg.RedisHost, cfg.RedisPassword)
+		slog.Info("using Redis store", "host", cfg.RedisHost, "user", cmp.Or(cfg.RedisUsername, "default"))
+		inviteStore = store.NewRedisStore(cfg.RedisHost, cfg.RedisUsername, cfg.RedisPassword)
 	} else {
 		slog.Info("using filesystem store", "dir", "/data/invites")
 		fsStore, err := store.NewFSStore("/data/invites")

@@ -63,6 +63,7 @@ Copy `.env.example` to `.env` and fill in the values:
 | `PORT` | No | HTTP server port (default: `4000`, must be 1-65535) |
 | `LOG_LEVEL` | No | Log level: `INFO` (default) or `DEBUG` |
 | `REDIS_HOST` | No | Redis host for invite cache |
+| `REDIS_USERNAME` | No | Redis ACL user (default: Redis' `default` user) |
 | `REDIS_PASSWORD` | No | Redis password |
 
 `VITE_`-prefixed variables are only needed at frontend build time.

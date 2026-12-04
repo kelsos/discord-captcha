@@ -17,6 +17,7 @@ type Config struct {
 	RecaptchaSiteKey string
 	RecaptchaSecret  string
 	RedisHost        string
+	RedisUsername    string
 	RedisPassword    string
 	SiteURL          string
 	Port             string
@@ -30,6 +31,7 @@ func Load() (*Config, error) {
 		DiscordRoleID:    os.Getenv("DISCORD_ROLE_ID"),
 		RecaptchaSiteKey: os.Getenv("RECAPTCHA_SITE_KEY"),
 		RedisHost:        os.Getenv("REDIS_HOST"),
+		RedisUsername:    os.Getenv("REDIS_USERNAME"),
 		SiteURL:          os.Getenv("SITE_URL"),
 		Port:             os.Getenv("PORT"),
 	}
