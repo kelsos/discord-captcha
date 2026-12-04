@@ -16,7 +16,10 @@ type RedisStore struct {
 	client *redis.Client
 }
 
-func NewRedisStore(host, password string) *RedisStore {
+// NewRedisStore connects to Redis at host. An empty username logs in as
+// Redis' default user, as a server with only requirepass has; otherwise it is
+// the ACL user to log in as.
+func NewRedisStore(host, username, password string) *RedisStore {
 	addr := host
 	if !strings.Contains(addr, ":") {
 		addr += ":6379"
@@ -24,6 +27,7 @@ func NewRedisStore(host, password string) *RedisStore {
 
 	client := redis.NewClient(&redis.Options{
 		Addr:     addr,
+		Username: username,
 		Password: password,
 	})
 	return &RedisStore{client: client}

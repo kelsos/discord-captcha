@@ -179,3 +179,23 @@ func TestUseRedis(t *testing.T) {
 		t.Error("expected UseRedis=true when RedisHost is set")
 	}
 }
+
+func TestLoadRedisUsername(t *testing.T) {
+	setRequiredEnv(t)
+	t.Setenv("REDIS_USERNAME", "")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.RedisUsername != "" {
+		t.Errorf("RedisUsername = %q, want empty", cfg.RedisUsername)
+	}
+
+	t.Setenv("REDIS_USERNAME", "discord")
+	if cfg, err = Load(); err != nil {
+		t.Fatal(err)
+	}
+	if cfg.RedisUsername != "discord" {
+		t.Errorf("RedisUsername = %q, want discord", cfg.RedisUsername)
+	}
+}
