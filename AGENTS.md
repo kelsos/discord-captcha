@@ -18,7 +18,8 @@ instead of repeating it.
   `package.json`; every pnpm command runs in `web/`.
 - **golangci-lint**, the version in `.github/workflows/ci.yml` (the `# renovate:` comment above it
   keeps it updated). Install the same version locally.
-- **Docker** with Compose, to build the production image.
+- **Docker** with Compose and buildx, to build the production image.
+- **trivy**, **dive** and **govulncheck**, to check the image (see "Checking the image").
 
 ## Layout
 
@@ -88,7 +89,7 @@ result; if you skipped one, say so and why.
 | Anything in `bot/` | `make -C bot test`, `make -C bot lint`, `make -C bot vet`; a test that fails without your change |
 | Anything in `web/` | `cd web && pnpm run lint && pnpm run typecheck && pnpm run build` |
 | Behavior a user sees | Run it (see "Running locally" in the README) and check the page and the bot |
-| `Dockerfile`, dependencies or the embed | `make docker` (or `docker build .`) |
+| `Dockerfile`, dependencies or the embed | `make docker` (or `docker build .`), and the scans in "Checking the image" |
 | Configuration | `bot/internal/config/` tests, `.env.example` and the README table |
 | `.github/workflows/` | `actionlint` and `GH_TOKEN=$(gh auth token) zizmor .github/workflows`; pin every action to a commit SHA |
 
@@ -161,7 +162,7 @@ dashboard box only for an update that cannot wait, such as a fix for a security 
    - The Go and Node versions together with their `Dockerfile` images (see Hard rules), pnpm with
      `corepack use pnpm@<version>` in `web/`, golangci-lint in `ci.yml`, and action pins with
      `gh api repos/<owner>/<repo>/commits/<tag> -q .sha`.
-5. Verify with the table above, including `make docker`.
+5. Verify with the table above, including `make docker` and the scans in "Checking the image".
 6. Commit in parts: `ci: update github actions`, `build(web): ...` or `chore(deps): ...` for the
    web packages, and `build(bot): ...` or `chore(deps): ...` for Go modules, each with its lockfile
    or `go.sum`.
@@ -184,6 +185,42 @@ The current baseline for both is no findings, and a change must keep it that way
 existing patterns: `permissions: {}` at the top level with per-job grants,
 `persist-credentials: false` on checkout, SHA pins with a version comment, and expressions that
 carry outside input passed to `run:` through `env:`.
+
+## Checking the image
+
+Check the image after a change to the `Dockerfile`, the base images or the dependencies (Go
+modules or `web/` packages), and before a release. Build it for the platform production runs on,
+then scan it. The frontend build arguments only end up in the bundle, so dummy values are fine:
+
+```sh
+docker buildx build --platform amd64 --pull --load \
+  --build-arg VITE_RECAPTCHA_SITE_KEY=dummy \
+  --build-arg VITE_SITE_URL=https://example.invalid \
+  -t local/discord-captcha:check .
+trivy image --scanners vuln,secret,misconfig local/discord-captcha:check
+CI=true dive --ci --lowestEfficiency=0.95 --highestUserWastedPercent=0.05 local/discord-captcha:check
+(cd bot && govulncheck ./...)
+```
+
+Expect no trivy findings, dive at 100% efficiency, an image of about 17 MB, and
+`docker image inspect -f '{{.Config.User}}' local/discord-captcha:check` printing `65532:65532`.
+What each tool covers and misses:
+
+- trivy reads the module list embedded in the Go binary, and the Go version it was built with. The
+  runtime stage is `scratch`, so there are no OS packages: a standard library finding means the
+  `golang` image and the `go` directive in `bot/go.mod` need the next patch release (see Hard
+  rules). trivy reports a vulnerable module whether or not the code calls it.
+- trivy's database can lack advisories that exist only in the Go vulnerability database. In
+  2026-12 it never reported GO-2026-6278 in `gorilla/websocket` (through `discordgo`), which
+  govulncheck did. Run govulncheck as well.
+- Run govulncheck on the source, in `bot/`, not on the binary: it reports what the code reaches.
+  Binary mode (`-mode=binary`) also flags packages that are linked but never imported.
+- Advisories are withdrawn too. GO-2026-6278 was withdrawn on 2026-12-09 as an invalid third-party
+  report, and govulncheck stopped reporting it. Before pinning an untagged commit for a finding,
+  read the advisory (`https://vuln.go.dev/ID/<id>.json`) and check its `withdrawn` field.
+
+In the pull request, report each tool's result. For a finding left in place, say which one and why
+it is acceptable (nothing reaches it, the fix has no release yet, or the advisory was withdrawn).
 
 ## Releasing
 
